@@ -254,5 +254,114 @@ class ServicesFormTests(unittest.TestCase):
         self.assertLess(out.index("### Alpha (m)"), out.index("### Beta (m)"))
 
 
+FLD_HEADER = ["#", "field", "data set", "type", "constraints", "status", "evidence"]
+RUL_HEADER = ["#", "rule", "data set", "refuses", "status", "evidence"]
+
+
+def information_rec(rel="d.md", kind="other", title="Contract", tables=None):
+    if tables is None:
+        tables = [
+            model.Table("Data fields", "", FLD_HEADER, [
+                ["1", "`a`", "`c1`", "string", "part of the key; required", "", "`f.yaml`"],
+                ["2", "`b`", "`c1`", "numeric", "unit USD", "`built`", ""],
+                ["3", "`c`", "`c2`", "", "", "", ""]]),
+            model.Table("Data rules", "", RUL_HEADER, [
+                ["1", "`r1`", "`c1`", "a null in a column", "", "`f.yaml`"],
+                ["2", "`r2`", "`c1`", "a | b", "", ""]])]
+    return model.Record("m", "m/" + rel, rel, kind, title, None, tables=tables)
+
+
+def information_ctx(**kw):
+    rec = information_rec(**kw)
+    return views.Ctx([SimpleNamespace(name="m", records=[rec])], {"m": {}}), rec
+
+
+def render_information(ctx):
+    return views.GENERATORS["information"](ctx, None)
+
+
+class InformationFormTests(unittest.TestCase):
+    def test_fields_render(self):
+        ctx, _ = information_ctx()
+        out = render_information(ctx)
+        self.assertIn("### Contract: fields (m)", out)
+        self.assertIn("\n3 fields in 2 data sets; status: 2 not given, 1 built.\n", out)
+        self.assertIn("| Id | Field | Data set | Type | Constraints | Status | Evidence |", out)
+        self.assertIn("| 1 | `a` | `c1` | string | part of the key; required | not given | `f.yaml` |", out)
+
+    def test_rules_render(self):
+        ctx, _ = information_ctx()
+        out = render_information(ctx)
+        self.assertIn("### Contract: rules (m)", out)
+        self.assertIn("\n2 rules on 1 data set; status: 2 not given.\n", out)
+        self.assertIn("| Id | Rule | Data set | Refuses | Status | Evidence |", out)
+        self.assertIn("| 2 | `r2` | `c1` | a \| b | not given |  |", out)
+
+    def test_one_field_and_one_rule_take_the_singular(self):
+        ctx, _ = information_ctx(tables=[
+            model.Table("Data fields", "", FLD_HEADER, [["1", "a", "c1", "string", "", "", ""]]),
+            model.Table("Data rules", "", RUL_HEADER, [["1", "r", "c1", "x", "", ""]])])
+        out = render_information(ctx)
+        self.assertIn("1 field in 1 data set; status: 1 not given.", out)
+        self.assertIn("1 rule on 1 data set; status: 1 not given.", out)
+
+    def test_a_blank_status_reads_not_given(self):
+        ctx, _ = information_ctx()
+        self.assertIn("| 3 | `c` | `c2` |  |  | not given |  |", render_information(ctx))
+
+    def test_tables_without_the_evidence_column_have_an_empty_evidence_cell(self):
+        ctx, _ = information_ctx(tables=[
+            model.Table("Data fields", "", FLD_HEADER[:6], [["1", "a", "c1", "string", "req", "built"]]),
+            model.Table("Data rules", "", RUL_HEADER[:5], [["1", "r", "c1", "x", ""]])])
+        out = render_information(ctx)
+        self.assertIn("| 1 | a | c1 | string | req | built |  |", out)
+        self.assertIn("| 1 | r | c1 | x | not given |  |", out)
+
+    def test_long_cells_are_not_clipped(self):
+        long = "word " * 100
+        ctx, _ = information_ctx(tables=[
+            model.Table("Data fields", "", FLD_HEADER, [["1", "a", "c1", "string", long, "", ""]]),
+            model.Table("Data rules", "", RUL_HEADER, [["1", "r", "c1", long, "", ""]])])
+        out = render_information(ctx)
+        self.assertEqual(out.count(long.strip()), 2)
+        self.assertNotIn("...", out)
+
+    def test_other_tables_give_nothing(self):
+        ctx, _ = information_ctx(tables=[model.Table("Access", "", FLD_HEADER, [["1", "a", "c1", "s", "", "", ""]])])
+        self.assertEqual(render_information(ctx), "")
+        ctx, _ = information_ctx(tables=[model.Table("Data fields", "", ["#", "column", "data set", "type",
+                                                                          "constraints", "status"], [])])
+        self.assertEqual(render_information(ctx), "")
+        ctx, _ = information_ctx(tables=[model.Table("Data rules", "", RUL_HEADER[:4], [])])
+        self.assertEqual(render_information(ctx), "")
+
+    def test_an_empty_table_says_so_with_no_status_sentence(self):
+        ctx, _ = information_ctx(tables=[model.Table("Data fields", "", FLD_HEADER, []),
+                                         model.Table("Data rules", "", RUL_HEADER, [])])
+        out = render_information(ctx)
+        self.assertIn("\nNo fields are written.\n", out)
+        self.assertIn("\nNo rules are written.\n", out)
+        self.assertNotIn("status:", out)
+
+    def test_any_record_kind_qualifies_and_the_record_is_used(self):
+        for kind in ("components", "flows", "alignment"):
+            ctx, rec = information_ctx(kind=kind)
+            self.assertNotEqual(render_information(ctx), "")
+            self.assertTrue(any(r is rec for _m, r in ctx.used))
+
+    def test_tables_render_in_member_record_table_order(self):
+        a = information_rec("a.md", title="Alpha")
+        b = information_rec("b.md", title="Beta")
+        ctx = views.Ctx([SimpleNamespace(name="m", records=[a, b])], {"m": {}})
+        out = render_information(ctx)
+        order = [out.index(f"### {t}: {k} (m)") for t in ("Alpha", "Beta") for k in ("fields", "rules")]
+        self.assertEqual(order, sorted(order))
+
+    def test_the_catalogue_names_the_generator(self):
+        v = next(x for x in catalogue.load()["views"] if x["key"] == "Rs-If")
+        self.assertEqual((v["status"], v["generator"]), ("feeds", "information"))
+        self.assertNotIn("needs", v)
+
+
 if __name__ == "__main__":
     unittest.main()

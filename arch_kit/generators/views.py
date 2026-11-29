@@ -19,6 +19,10 @@ GRANTS_HEADER = ["#", "role", "granted to", "grants", "granted by", "status"]
 SECURITY_ROLES = "security roles"
 SERVICES_HEADER = ["#", "service", "provided by", "operations", "status"]
 SERVICES = "services"
+FIELDS_HEADER = ["#", "field", "data set", "type", "constraints", "status"]
+FIELDS = "data fields"
+RULES_HEADER = ["#", "rule", "data set", "refuses", "status"]
+RULES = "data rules"
 SERVICE_ID = re.compile(r"^S\d+$")
 DEPENDS = re.compile(r"\brows? (\d+)", re.I)
 SOLID = ("measured", "built")
@@ -146,6 +150,46 @@ def services_section(ctx, m, r, t) -> str:
             for row, w in zip(rows, words)]
     header = ["Id", "Service", "Provided by", "Operations", "Status", "Evidence"]
     return f"### {r.title or r.rel} ({m.name})\n\n{sentence}\n\n" + table(header, body)
+
+
+def information_tables(ctx) -> list:
+    """[(member, record, table, kind)] for the data-fields and data-rules tables, in member, record, table
+    order. Records of any kind qualify: a declared data set describes how the system works."""
+    out = []
+    for m in ctx.members:
+        for r in m.records:
+            for t in r.tables:
+                head = [h.casefold() for h in t.header]
+                where = (t.heading or "").casefold()
+                if FIELDS in where and head[:len(FIELDS_HEADER)] == FIELDS_HEADER:
+                    out.append((m, r, t, "fields"))
+                elif RULES in where and head[:len(RULES_HEADER)] == RULES_HEADER:
+                    out.append((m, r, t, "rules"))
+    return out
+
+
+def information_section(ctx, m, r, t, kind) -> str:
+    """One data-fields or data-rules table as written. The status is the last column the header names; the
+    cells are not clipped."""
+    ctx.use(m, r)
+    fields = kind == "fields"
+    width = len(FIELDS_HEADER if fields else RULES_HEADER)
+    rows = [pad(row, width + 1) for row in t.rows]
+    words = [model.plain(row[width - 1]).strip().casefold() or "not given" for row in rows]
+    sets = {model.plain(row[2]).strip().casefold() for row in rows}
+    counts = Counter(words)
+    if fields:
+        noun, prep = "field", "in"
+        head = ["Id", "Field", "Data set", "Type", "Constraints", "Status", "Evidence"]
+    else:
+        noun, prep = "rule", "on"
+        head = ["Id", "Rule", "Data set", "Refuses", "Status", "Evidence"]
+    sentence = (f"{counted(len(rows), noun)} {prep} {counted(len(sets), 'data set')}; status: "
+                + ", ".join(f"{n} {w}" for w, n in counts.items()) + ".") if rows else f"No {noun}s are written."
+    body = [[cell(row[0])] + [inl(ctx, c, r, m) for c in row[1:width - 1]]
+            + [w if w == "not given" else inl(ctx, row[width - 1], r, m), inl(ctx, row[width], r, m)]
+            for row, w in zip(rows, words)]
+    return f"### {r.title or r.rel}: {kind} ({m.name})\n\n{sentence}\n\n" + table(head, body)
 
 
 def parse_capability(ctx, text) -> list:
@@ -287,6 +331,11 @@ def services(ctx, v) -> str:
         out.append(f"### {group_title(entries)}\n\n{''.join(items)}")
     out += [services_section(ctx, m, r, t) for m, r, t in service_tables(ctx)]
     return "\n".join(out)
+
+
+@generator("information")
+def information(ctx, v) -> str:
+    return "\n".join(information_section(ctx, m, r, t, kind) for m, r, t, kind in information_tables(ctx))
 
 
 def capability_text(ctx, text, blank="") -> str:
