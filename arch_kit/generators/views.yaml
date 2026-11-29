@@ -76,8 +76,8 @@ views:
      needs: "resource states"}
   - {key: Rs-Sq, title: Resources Sequences, group: P, dodaf: [SV-10c],
      naf: {id: P6, name: Resource Sequence, read: true}, status: feeds, generator: sequences-parts}
-  - {key: Rs-If, title: "Information: Resources", group: P, dodaf: [DIV-3], naf: {id: P7, read: false}, status: none,
-     needs: "a data model as a record"}
+  - {key: Rs-If, title: "Information: Resources", group: P, dodaf: [DIV-3], naf: {id: P7, read: false}, status: feeds,
+     generator: information}
   - {key: Rs-Ct, title: Resources Constraints, group: P, dodaf: [SV-10a], naf: {id: P8, read: false}, status: fields,
      needs: "settings as structured rules (not asked for yet)"}
   - {key: Rs-Tr, title: Resources Traceability, group: P, dodaf: [SV-5a, SV-5b], naf: {id: L4-P4, read: false},

@@ -17,6 +17,10 @@
 - The Services Taxonomy view reads a services table, `# | service | provided by | operations | status`, then
   evidence, under a "services" heading in a record of any kind. It shows each service as written, with a sentence
   counting services, providers and statuses. The alignment rows are read and shown as before.
+- The Information: Resources view reads a data-fields table, `# | field | data set | type | constraints | status`,
+  and a data-rules table, `# | rule | data set | refuses | status`, each followed by evidence, under a "data fields"
+  or "data rules" heading in a record of any kind. It shows each row as written, unclipped, with a sentence
+  counting fields or rules, data sets and statuses. Nothing is inferred: a blank status reads "not given".
 
 ## 0.4.1 (2026-11-21)
 

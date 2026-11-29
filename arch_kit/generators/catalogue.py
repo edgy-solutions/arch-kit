@@ -13,7 +13,7 @@ DATA = Path(__file__).resolve().parent / "views.yaml"
 GENERATORS = ("overview", "traceability", "correspondence", "services", "standards", "roadmap",
               "resources", "structure", "connectivity", "sequences-parts", "sequences-roles",
               "security-structure", "security-connectivity", "security-processes",
-              "strategic-taxonomy", "services-traceability")
+              "strategic-taxonomy", "services-traceability", "information")
 STATUSES = ("feeds", "fields", "none")
 
 
