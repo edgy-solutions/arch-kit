@@ -56,8 +56,8 @@ views:
      naf: {id: L3, name: Logical Interactions, read: true}, status: fields, needs: "flow steps whose actor and target are roles"}
   - {key: Op-Pr, title: Operational Processes, group: L, dodaf: [OV-5a, OV-5b],
      naf: {id: L4, name: Logical Activities, read: true}, status: none, needs: "operational activities"}
-  - {key: Op-St, title: Operational States, group: L, dodaf: [OV-6b], naf: {id: L5, read: false}, status: none,
-     needs: "operational states"}
+  - {key: Op-St, title: Operational States, group: L, dodaf: [OV-6b], naf: {id: L5, read: false}, status: feeds,
+     generator: states}
   - {key: Op-Sq, title: Operational Sequences, group: L, dodaf: [OV-6c],
      naf: {id: L6, name: Logical Sequence, read: true}, status: feeds, generator: sequences-roles}
   - {key: Op-If, title: "Information: Operational", group: L, dodaf: [DIV-2], naf: {id: L7, read: false}, status: none,
