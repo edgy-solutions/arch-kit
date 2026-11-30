@@ -21,6 +21,10 @@
   and a data-rules table, `# | rule | data set | refuses | status`, each followed by evidence, under a "data fields"
   or "data rules" heading in a record of any kind. It shows each row as written, unclipped, with a sentence
   counting fields or rules, data sets and statuses. Nothing is inferred: a blank status reads "not given".
+- The Operational States view reads a states table, `Id | State | State of | Declared at | Status`, with an optional
+  `Evidence` column, under an "operational states" heading in a record of any kind. It shows each row as written,
+  unclipped, with a sentence counting states, the things they belong to, and statuses. The table declares no
+  transitions, so none are drawn or inferred; a blank status reads "not given".
 
 ## 0.4.1 (2026-11-21)
 

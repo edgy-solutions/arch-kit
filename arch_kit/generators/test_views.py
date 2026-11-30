@@ -363,5 +363,91 @@ class InformationFormTests(unittest.TestCase):
         self.assertNotIn("needs", v)
 
 
+ST_HEADER = ["Id", "State", "State of", "Declared at", "Status", "Evidence"]
+
+
+def states_rec(rel="s.md", title="Flow", tables=None):
+    if tables is None:
+        tables = [model.Table("Operational states", "", ST_HEADER, [
+            ["w/1", "Open", "Wf", "`s1`, `s2`", "", "`f.yaml`"],
+            ["w/2", "Done", "Wf", "", "`built`", ""],
+            ["x/1", "Idle", "Other", "", "", ""]])]
+    return model.Record("m", "m/" + rel, rel, "other", title, None, tables=tables)
+
+
+def states_ctx(recs=None):
+    recs = recs or [states_rec()]
+    return views.Ctx([SimpleNamespace(name="m", records=recs)], {"m": {}}), recs
+
+
+def render_states(ctx):
+    return views.GENERATORS["states"](ctx, None)
+
+
+class StatesFormTests(unittest.TestCase):
+    def test_found_by_heading_and_header(self):
+        ctx, recs = states_ctx()
+        out = render_states(ctx)
+        self.assertIn("### Flow: states (m)", out)
+        self.assertIn("\n3 states of 2 things; status: 2 not given, 1 built.\n", out)
+        self.assertIn("| Id | State | State of | Declared at | Status | Evidence |", out)
+        self.assertIn("| w/1 | Open | Wf | `s1`, `s2` | not given | `f.yaml` |", out)
+        self.assertTrue(any(r is recs[0] for _m, r in ctx.used))
+
+    def test_heading_match_is_casefolded_and_by_containment(self):
+        ctx, _ = states_ctx([states_rec(tables=[model.Table("The OPERATIONAL STATES of x", "", ST_HEADER, [])])])
+        self.assertIn("No states are written.", render_states(ctx))
+
+    def test_wrong_header_or_heading_is_ignored(self):
+        bad = ["Id", "Name", "State of", "Declared at", "Status"]
+        for tb in (model.Table("Operational states", "", bad, [["1", "a", "b", "", ""]]),
+                   model.Table("Operational states", "", ST_HEADER[:4], []),
+                   model.Table("Steps", "", ST_HEADER, [["1", "a", "b", "", "", ""]])):
+            ctx, _ = states_ctx([states_rec(tables=[tb])])
+            self.assertEqual(render_states(ctx), "")
+
+    def test_sixth_column_is_optional(self):
+        tb = model.Table("Operational states", "", ST_HEADER[:5], [["1", "a", "b", "", "built"]])
+        ctx, _ = states_ctx([states_rec(tables=[tb])])
+        self.assertIn("| 1 | a | b |  | built |  |", render_states(ctx))
+
+    def test_singular_and_plural(self):
+        tb = model.Table("Operational states", "", ST_HEADER, [["1", "a", "b", "", "", ""]])
+        ctx, _ = states_ctx([states_rec(tables=[tb])])
+        self.assertIn("1 state of 1 thing; status: 1 not given.", render_states(ctx))
+        ctx, _ = states_ctx()
+        self.assertIn("3 states of 2 things", render_states(ctx))
+
+    def test_long_cells_are_not_clipped(self):
+        long = "word " * 100
+        tb = model.Table("Operational states", "", ST_HEADER, [["1", "a", "b", long, "", ""]])
+        ctx, _ = states_ctx([states_rec(tables=[tb])])
+        out = render_states(ctx)
+        self.assertEqual(out.count(long.strip()), 1)
+        self.assertNotIn("...", out)
+
+    def test_no_diagram_is_drawn(self):
+        ctx, _ = states_ctx()
+        out = render_states(ctx)
+        self.assertNotIn("```", out)
+        self.assertNotIn("->", out)
+
+    def test_two_members_render_in_order(self):
+        a, b = states_rec("a.md", "Alpha"), states_rec("b.md", "Beta")
+        ctx = views.Ctx([SimpleNamespace(name="m", records=[a]), SimpleNamespace(name="n", records=[b])],
+                        {"m": {}, "n": {}})
+        out = render_states(ctx)
+        self.assertLess(out.index("### Alpha: states (m)"), out.index("### Beta: states (n)"))
+
+    def test_no_table_gives_no_section(self):
+        ctx, _ = states_ctx([states_rec(tables=[])])
+        self.assertEqual(render_states(ctx), "")
+
+    def test_the_catalogue_names_the_generator(self):
+        v = next(x for x in catalogue.load()["views"] if x["key"] == "Op-St")
+        self.assertEqual((v["status"], v["generator"]), ("feeds", "states"))
+        self.assertNotIn("needs", v)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -23,6 +23,8 @@ FIELDS_HEADER = ["#", "field", "data set", "type", "constraints", "status"]
 FIELDS = "data fields"
 RULES_HEADER = ["#", "rule", "data set", "refuses", "status"]
 RULES = "data rules"
+STATES_HEADER = ["id", "state", "state of", "declared at", "status"]
+STATES = "operational states"
 SERVICE_ID = re.compile(r"^S\d+$")
 DEPENDS = re.compile(r"\brows? (\d+)", re.I)
 SOLID = ("measured", "built")
@@ -192,6 +194,31 @@ def information_section(ctx, m, r, t, kind) -> str:
     return f"### {r.title or r.rel}: {kind} ({m.name})\n\n{sentence}\n\n" + table(head, body)
 
 
+def states_tables(ctx) -> list:
+    """[(member, record, table)] for the operational-states tables, in member, record, table order. Records
+    of any kind qualify."""
+    return [(m, r, t) for m in ctx.members for r in m.records for t in r.tables
+            if STATES in (t.heading or "").casefold()
+            and [h.casefold() for h in t.header][:len(STATES_HEADER)] == STATES_HEADER]
+
+
+def states_section(ctx, m, r, t) -> str:
+    """One operational-states table as written, with a count sentence. The cells are not clipped; no
+    transition is declared, so none is drawn."""
+    ctx.use(m, r)
+    width = len(STATES_HEADER)
+    rows = [pad(row, width + 1) for row in t.rows]
+    words = [model.plain(row[width - 1]).strip().casefold() or "not given" for row in rows]
+    things = {model.plain(row[2]).strip().casefold() for row in rows}
+    sentence = (f"{counted(len(rows), 'state')} of {counted(len(things), 'thing')}; status: "
+                + ", ".join(f"{n} {w}" for w, n in Counter(words).items()) + ".") if rows else "No states are written."
+    head = ["Id", "State", "State of", "Declared at", "Status", "Evidence"]
+    body = [[cell(row[0])] + [inl(ctx, c, r, m) for c in row[1:width - 1]]
+            + [w if w == "not given" else inl(ctx, row[width - 1], r, m), inl(ctx, row[width], r, m)]
+            for row, w in zip(rows, words)]
+    return f"### {r.title or r.rel}: states ({m.name})\n\n{sentence}\n\n" + table(head, body)
+
+
 def parse_capability(ctx, text) -> list:
     """[(kind, value)] for a Capability cell: known, none, unknown, or not written (the cell is None)."""
     if text is None:
@@ -336,6 +363,11 @@ def services(ctx, v) -> str:
 @generator("information")
 def information(ctx, v) -> str:
     return "\n".join(information_section(ctx, m, r, t, kind) for m, r, t, kind in information_tables(ctx))
+
+
+@generator("states")
+def states(ctx, v) -> str:
+    return "\n".join(states_section(ctx, m, r, t) for m, r, t in states_tables(ctx))
 
 
 def capability_text(ctx, text, blank="") -> str:
