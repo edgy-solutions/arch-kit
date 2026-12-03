@@ -848,8 +848,10 @@ def first_word(text) -> str:
 
 
 def security_flows(ctx) -> list:
+    """The flows that say they are security flows, and those that say nothing whose file stem is in SECURITY_FLOWS."""
     return [f for f in (ctx.connections.flows if ctx.connections else [])
-            if posixpath.basename(f.rec.rel).removesuffix(".md") in SECURITY_FLOWS]
+            if f.security is True
+            or (f.security is None and posixpath.basename(f.rec.rel).removesuffix(".md") in SECURITY_FLOWS)]
 
 
 def protection_kind(step, entry) -> str:

@@ -4,6 +4,9 @@
 
 ### Added
 
+- A `Flow` may carry `security`, `True` or `False`. The security views keep a flow with `True`, drop one with
+  `False`, and leave one with `None` (every flow a table reader builds) to the existing rule by record file name.
+  Nothing changes for a project that sets none.
 - View generators over neutral records, and the view catalogue, for a consuming project's loader to call.
 - `arch_kit.generators.records.parse`, which reads a markdown record into a `Record`.
 - The Security Structure view reads a grants table, `# | role | granted to | grants | granted by | status`, then
