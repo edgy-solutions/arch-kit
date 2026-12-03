@@ -449,5 +449,32 @@ class StatesFormTests(unittest.TestCase):
         self.assertNotIn("needs", v)
 
 
+def flow_ctx(*flows):
+    recs = [model.Record("m", "m/" + stem + ".md", stem + ".md", "flows", "Flow " + stem, None) for stem, _s in flows]
+    built = [model.Flow("m", rec, [model.StepRow("m", rec, 1, "1", [], [], "act", status="built",
+                                                 protected=[model.Protection("not written", None, "")])],
+                        security=sec) for rec, (_stem, sec) in zip(recs, flows)]
+    ctx = views.Ctx([SimpleNamespace(name="m", records=recs)], {"m": {}}, connections=model.Connections(flows=built))
+    return ctx, built
+
+
+class SecurityFlowChoiceTests(unittest.TestCase):
+    def test_flow_that_says_security_is_kept_whatever_its_name(self):
+        ctx, built = flow_ctx(("approval", True), ("other", None))
+        self.assertEqual(views.security_flows(ctx), [built[0]])
+        out = views.GENERATORS["security-processes"](ctx, None)
+        self.assertIn("Flow approval", out)
+        self.assertNotIn("Flow other", out)
+
+    def test_flow_that_says_not_security_is_never_kept(self):
+        ctx, _built = flow_ctx(("need-to-know", False))
+        self.assertEqual(views.security_flows(ctx), [])
+        self.assertNotIn("Flow need-to-know", views.GENERATORS["security-processes"](ctx, None))
+
+    def test_flow_that_says_nothing_is_kept_by_name_as_before(self):
+        ctx, built = flow_ctx(("need-to-know", None), ("approval", None))
+        self.assertEqual(views.security_flows(ctx), [built[0]])
+
+
 if __name__ == "__main__":
     unittest.main()

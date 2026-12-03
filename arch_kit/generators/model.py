@@ -221,6 +221,7 @@ class Flow:
     member: str
     rec: object
     steps: list
+    security: bool | None = None  # True or False says whether this is a security flow; None leaves it to its name
 
     @property
     def has_role(self) -> bool:
